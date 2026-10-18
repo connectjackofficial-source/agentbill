@@ -54,6 +54,20 @@ python -m agentbill monthly 2026-10
 # {"year": 2026, "month": 10, "total_cost": 5.4, "calls": 31, "by_tool": {...}, ...}
 ```
 
+## Backups & restore
+
+Export every entry to CSV, move it anywhere, and restore it later —
+existing ids are skipped, so re-importing a file twice is safe:
+
+```python
+from agentbill.bill import Ledger
+
+ledger = Ledger()
+csv_path = ledger.export_csv()          # write snapshot
+restored = Ledger()                     # fresh db
+restored.import_csv(csv_path)           # {"imported": 42}
+```
+
 As a library, the daily series is one call — every day is present (zero
 cost on idle days), so you can feed it straight into a chart:
 
