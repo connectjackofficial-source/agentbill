@@ -46,6 +46,12 @@ python -m agentbill report --by-day 14
 # which tools are over / near their monthly budget?
 python -m agentbill budget alert
 # [{"tool": "claude-code", "spent": 18.2, "limit": 20.0, "usage": 0.91, "level": "warn"}]
+
+# undo a mistaken recording, or report a full calendar month
+python -m agentbill delete 42
+# {"deleted": true, "id": 42}
+python -m agentbill monthly 2026-10
+# {"year": 2026, "month": 10, "total_cost": 5.4, "calls": 31, "by_tool": {...}, ...}
 ```
 
 As a library, the daily series is one call — every day is present (zero
