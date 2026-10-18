@@ -188,6 +188,45 @@ class Ledger:
     def close(self):
         self.conn.close()
 
+    def delete_entry(self, entry_id: int) -> bool:
+        """Remove one entry (e.g. a mistaken recording). True if removed."""
+        cur = self.conn.execute("DELETE FROM entries WHERE id = ?",
+                                (entry_id,))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def monthly_report(self, year: int, month: int) -> dict:
+        """Aggregate a full calendar month (1-12).
+
+        Returns {"year", "month", "total_cost", "calls", "by_tool",
+        "by_model", "top_entry"} — useful for invoicing and budgets.
+        """
+        prefix = f"{year:04d}-{month:02d}"
+        total, calls = self.conn.execute(
+            "SELECT COALESCE(SUM(cost),0), COUNT(*) FROM entries "
+            "WHERE ts LIKE ?", (prefix + "%",)).fetchone()
+        by_tool = {r[0]: {"calls": r[1], "cost": round(r[2] or 0, 6)}
+                   for r in self.conn.execute(
+                       "SELECT tool, COUNT(*), SUM(cost) FROM entries "
+                       "WHERE ts LIKE ? GROUP BY tool ORDER BY SUM(cost) DESC",
+                       (prefix + "%",))}
+        by_model = {r[0] or "other": {"calls": r[1], "cost": round(r[2] or 0, 6)}
+                    for r in self.conn.execute(
+                        "SELECT model, COUNT(*), SUM(cost) FROM entries "
+                        "WHERE ts LIKE ? GROUP BY model ORDER BY SUM(cost) DESC",
+                        (prefix + "%",))}
+        top = self.conn.execute(
+            "SELECT id, ts, tool, model, cost FROM entries WHERE ts LIKE ? "
+            "ORDER BY cost DESC LIMIT 1", (prefix + "%",)).fetchone()
+        return {
+            "year": year, "month": month,
+            "total_cost": round(total or 0, 6), "calls": calls,
+            "by_tool": by_tool, "by_model": by_model,
+            "top_entry": {"id": top[0], "ts": top[1], "tool": top[2],
+                          "model": top[3], "cost": round(top[4], 6)}
+            if top else None,
+        }
+
     def set_budget(self, tool: str, monthly_limit: float) -> bool:
         """Set a monthly $ budget cap for a tool. Returns True if it was
         already over budget."""
