@@ -24,6 +24,12 @@ def main():
     e = sub.add_parser("export", help="write entries to CSV")
     e.add_argument("--out", default=None)
 
+    dl = sub.add_parser("delete", help="remove a recorded entry by id")
+    dl.add_argument("entry_id", type=int)
+
+    m = sub.add_parser("monthly", help="full calendar-month report")
+    m.add_argument("ym", help="YYYY-MM (e.g. 2026-10)")
+
     b = sub.add_parser("budget", help="set or check monthly budgets")
     bsub = b.add_subparsers(dest="bcmd", required=True)
     bs = bsub.add_parser("set", help="set a budget cap")
@@ -50,6 +56,15 @@ def main():
     elif args.cmd == "export":
         out = ledger.export_csv(args.out)
         print(json.dumps({"exported": str(out)}))
+    elif args.cmd == "delete":
+        ok = ledger.delete_entry(args.entry_id)
+        print(json.dumps({"deleted": ok, "id": args.entry_id}))
+    elif args.cmd == "monthly":
+        try:
+            year, month = (int(p) for p in args.ym.split("-"))
+        except ValueError:
+            raise SystemExit("expected YYYY-MM, e.g. 2026-10")
+        print(json.dumps(ledger.monthly_report(year, month), indent=2))
     elif args.cmd == "budget":
         if args.bcmd == "set":
             over = ledger.set_budget(args.tool, args.limit)
