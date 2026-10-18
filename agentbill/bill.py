@@ -188,6 +188,43 @@ class Ledger:
     def close(self):
         self.conn.close()
 
+    def import_csv(self, path, replace: bool = False) -> int:
+        """Restore entries from an export_csv file.
+
+        Skips rows whose id already exists (or all existing ids when
+        *replace* is False, i.e. pure append of new ids). Returns the
+        number of entries imported.
+        """
+        rows = []
+        with open(path, newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for r in reader:
+                rows.append({
+                    "id": int(r["id"]),
+                    "ts": r["ts"],
+                    "tool": r["tool"],
+                    "model": r.get("model") or "other",
+                    "tokens_in": int(r.get("tokens_in") or 0),
+                    "tokens_out": int(r.get("tokens_out") or 0),
+                    "cost": float(r.get("cost") or 0),
+                })
+        existing = {r[0] for r in self.conn.execute(
+            "SELECT id FROM entries").fetchall()}
+        n = 0
+        for r in rows:
+            if r["id"] in existing and not replace:
+                continue
+            self.conn.execute(
+                "INSERT OR REPLACE INTO entries "
+                "(id, ts, tool, model, tokens_in, tokens_out, cost) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (r["id"], r["ts"], r["tool"], r["model"],
+                 r["tokens_in"], r["tokens_out"], r["cost"]))
+            existing.add(r["id"])
+            n += 1
+        self.conn.commit()
+        return n
+
     def delete_entry(self, entry_id: int) -> bool:
         """Remove one entry (e.g. a mistaken recording). True if removed."""
         cur = self.conn.execute("DELETE FROM entries WHERE id = ?",
