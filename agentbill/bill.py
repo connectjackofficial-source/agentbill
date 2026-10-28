@@ -310,3 +310,34 @@ class Ledger:
                 alerts.append({**st, "tool": tool, "usage": usage,
                                "level": "warn"})
         return alerts
+
+    def report_json(self, period: str = "today") -> dict:
+        """One-shot JSON report for CI / dashboards.
+
+        Bundles the aggregates a dashboard needs into a single dict:
+        per-tool breakdown, per-model breakdown, total cost and a
+        gap-free daily cost series for the last 7 days.
+        """
+        return {
+            "period": period,
+            "total_cost": self.total_cost(period),
+            "calls": sum(v["calls"] for v in self.summary(period).values()),
+            "by_tool": self.summary(period),
+            "by_model": self.usage_by_model(period),
+            "daily_cost": self.cost_by_day(7),
+            "generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+
+    def prune(self, keep_days: int = 90) -> int:
+        """Delete entries older than *keep_days* days.
+
+        Returns the number of rows removed. Keeps the ledger from
+        growing forever; run it as a scheduled janitor.
+        """
+        import datetime
+        cutoff = (datetime.date.today()
+                  - datetime.timedelta(days=keep_days)).isoformat()
+        cur = self.conn.execute(
+            "DELETE FROM entries WHERE ts < ?", (cutoff + " 00:00:00",))
+        self.conn.commit()
+        return cur.rowcount
