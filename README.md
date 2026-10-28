@@ -52,6 +52,13 @@ python -m agentbill delete 42
 # {"deleted": true, "id": 42}
 python -m agentbill monthly 2026-10
 # {"year": 2026, "month": 10, "total_cost": 5.4, "calls": 31, "by_tool": {...}, ...}
+
+# one-shot JSON report for CI/dashboards (tools, models, daily series)
+python -m agentbill report all --json
+
+# drop entries older than N days (ledger janitor)
+python -m agentbill prune --keep-days 90
+# {"removed": 128}
 ```
 
 ## Backups & restore
