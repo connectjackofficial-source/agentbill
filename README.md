@@ -84,6 +84,22 @@ series = Ledger().cost_by_day(days=30)
 # [{"day": "2026-09-14", "calls": 12, "tokens_in": 3400, "tokens_out": 900, "cost": 0.012}, ...]
 ```
 
+## Budget forecasting
+
+Mid-month, the question is not "what did I spend" but "am I about to
+blow the budget". The run-rate projection answers it in one call, and the
+period comparison tells you which tool moved:
+
+```python
+ledger = Ledger()
+ledger.forecast_month_end()
+# {"spent": 4.2, "day": 12, "days_in_month": 30, "days_left": 18,
+#  "run_rate": 0.35, "projected": 10.5}
+
+ledger.compare_periods("all", "week")
+# {"a": {...}, "b": {...}, "delta": {"claude-code": {"a": 12.0, "b": 3.2, "change": -8.8}}, ...}
+```
+
 ## How it works
 
 A local SQLite ledger (`~/.agentbill/ledger.db`) stores every call. Costs are
