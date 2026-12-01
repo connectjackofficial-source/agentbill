@@ -1,6 +1,7 @@
 """Tests for usage-by-model aggregation."""
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -11,7 +12,7 @@ def test_usage_by_model_groups():
     with tempfile.TemporaryDirectory() as d:
         ledger = Ledger(Path(d) / "l.db")
         try:
-            today = "2026-10-10T10:00:00"
+            today = time.strftime("%Y-%m-%dT10:00:00")
             ledger.add("cursor", model="claude-sonnet", tokens_in=1000,
                        tokens_out=0, ts=today)
             ledger.add("cursor", model="claude-sonnet", tokens_in=2000,

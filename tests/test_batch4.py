@@ -24,11 +24,16 @@ def test_report_json_bundles_aggregates(tmp: Path):
 
 
 def test_prune_removes_old_rows(tmp: Path):
+    import time
     lg = Ledger(tmp / "ledger2.db")
-    lg.add("code", ts="2026-01-01T00:00:00")
-    lg.add("code", ts="2026-09-01T00:00:00")
-    lg.add("code", ts="2026-10-10T00:00:00")
+    now = time.time()
+    fmt = lambda days: time.strftime("%Y-%m-%dT%H:%M:%S",
+                                     time.localtime(now - days * 86400))
+    lg.add("code", ts=fmt(300))
+    lg.add("code", ts=fmt(60))
+    lg.add("code", ts=fmt(5))
     removed = lg.prune(keep_days=30)
+    # the 300-day and 60-day rows fall outside the 30-day window
     assert removed == 2
     assert lg.report_json("all")["calls"] == 1
     print("test_prune_removes_old_rows: ok")
