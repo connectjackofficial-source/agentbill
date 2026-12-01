@@ -341,3 +341,48 @@ class Ledger:
             "DELETE FROM entries WHERE ts < ?", (cutoff + " 00:00:00",))
         self.conn.commit()
         return cur.rowcount
+
+    def forecast_month_end(self) -> dict:
+        """Project this month's total from the spend so far.
+
+        Returns {"spent", "day", "days_in_month", "run_rate",
+        "projected", "days_left"}. A linear run-rate projection is
+        enough to answer "am I about to blow the budget" mid-month;
+        it deliberately ignores weekday/weekend skew.
+        """
+        import calendar
+        import datetime
+        today = datetime.date.today()
+        prefix = today.strftime("%Y-%m")
+        spent = self.conn.execute(
+            "SELECT COALESCE(SUM(cost),0) FROM entries WHERE ts LIKE ?",
+            (prefix + "%",)).fetchone()[0] or 0.0
+        days_in_month = calendar.monthrange(today.year, today.month)[1]
+        day = today.day
+        run_rate = spent / day if day else 0.0
+        return {"spent": round(spent, 6), "day": day,
+                "days_in_month": days_in_month,
+                "days_left": days_in_month - day,
+                "run_rate": round(run_rate, 6),
+                "projected": round(run_rate * days_in_month, 6)}
+
+    def compare_periods(self, period_a: str = "today",
+                        period_b: str = "week") -> dict:
+        """Per-tool cost delta between two periods.
+
+        Returns {"a": summary, "b": summary, "delta": {tool: {"a",
+        "b", "change"}}, "total_change"} where change is b - a. The
+        panel for "spending jumped this week — which tool?"
+        """
+        a = self.summary(period_a)
+        b = self.summary(period_b)
+        tools = sorted(set(a) | set(b))
+        delta = {}
+        for t in tools:
+            ca = (a.get(t) or {}).get("cost", 0.0)
+            cb = (b.get(t) or {}).get("cost", 0.0)
+            delta[t] = {"a": ca, "b": cb, "change": round(cb - ca, 6)}
+        total_a = round(sum(v["cost"] for v in a.values()), 6)
+        total_b = round(sum(v["cost"] for v in b.values()), 6)
+        return {"a": a, "b": b, "delta": delta,
+                "total_change": round(total_b - total_a, 6)}
